@@ -1,0 +1,39 @@
+FROM node:20-slim AS builder
+
+RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy package files first for better caching
+COPY package.json package-lock.json ./
+
+# Install all deps (need dev deps for build)
+RUN npm ci
+
+# Copy source
+COPY . .
+
+# Build Next.js standalone
+RUN npm run build
+
+# Create the deployment package
+FROM node:20-slim AS packager
+
+RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /deploy
+
+# Copy standalone output
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+
+# Copy relay server and its deps
+COPY --from=builder /app/relay ./relay
+COPY --from=builder /app/package.json ./package-full.json
+
+# Install relay dependencies (ws, uuid) - they may not be in standalone
+RUN npm install --no-save ws uuid better-sqlite3 2>/dev/null || true
+
+# Create tarball
+RUN tar czf /deploy.tar.gz -C /deploy .

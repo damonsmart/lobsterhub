@@ -1,26 +1,594 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ocean-deep: #060d1a;
+  --ocean-dark: #0a1628;
+  --ocean-mid: #0f2340;
+  --ocean-light: #1a3a5c;
+  --ocean-surface: #234b75;
+  --biolum: #00e5cc;
+  --biolum-dim: #00a89a;
+  --lobster-red: #e85d4a;
+  --lobster-glow: #ff7a6b;
+  --sand: #f0c87a;
+  --sand-light: #fae0a8;
+  --foam: #e2ecf4;
+  --text-primary: #e2ecf4;
+  --text-secondary: #8aa4be;
+  --text-muted: #5a7a9a;
+  /* Kairosoft pixel art accents */
+  --pixel-gold: #f0c040;
+  --pixel-green: #40d870;
+  --pixel-brown: #8b5e3c;
+  --pixel-cream: #fff8e0;
+  --pixel-shadow: #0a0e1a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-ocean-deep: var(--ocean-deep);
+  --color-ocean-dark: var(--ocean-dark);
+  --color-ocean-mid: var(--ocean-mid);
+  --color-ocean-light: var(--ocean-light);
+  --color-ocean-surface: var(--ocean-surface);
+  --color-biolum: var(--biolum);
+  --color-biolum-dim: var(--biolum-dim);
+  --color-lobster: var(--lobster-red);
+  --color-lobster-glow: var(--lobster-glow);
+  --color-sand: var(--sand);
+  --color-sand-light: var(--sand-light);
+  --color-foam: var(--foam);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-pixel-gold: var(--pixel-gold);
+  --color-pixel-green: var(--pixel-green);
+  --color-pixel-cream: var(--pixel-cream);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-pixel: var(--font-pixel);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--ocean-deep);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* ============================
+   PIXEL ART UTILITY CLASSES
+   ============================ */
+
+.pixel-font {
+  font-family: var(--font-pixel), monospace;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+}
+
+.pixel-border {
+  box-shadow:
+    -3px 0 0 0 var(--ocean-light),
+    3px 0 0 0 var(--ocean-light),
+    0 -3px 0 0 var(--ocean-light),
+    0 3px 0 0 var(--ocean-light),
+    -3px -3px 0 0 var(--ocean-light),
+    3px -3px 0 0 var(--ocean-light),
+    -3px 3px 0 0 var(--ocean-light),
+    3px 3px 0 0 var(--ocean-light);
+}
+
+.pixel-border-gold {
+  box-shadow:
+    -3px 0 0 0 var(--pixel-gold),
+    3px 0 0 0 var(--pixel-gold),
+    0 -3px 0 0 var(--pixel-gold),
+    0 3px 0 0 var(--pixel-gold),
+    -3px -3px 0 0 var(--pixel-gold),
+    3px -3px 0 0 var(--pixel-gold),
+    -3px 3px 0 0 var(--pixel-gold),
+    3px 3px 0 0 var(--pixel-gold);
+}
+
+.pixel-border-biolum {
+  box-shadow:
+    -3px 0 0 0 var(--biolum-dim),
+    3px 0 0 0 var(--biolum-dim),
+    0 -3px 0 0 var(--biolum-dim),
+    0 3px 0 0 var(--biolum-dim),
+    -3px -3px 0 0 var(--biolum-dim),
+    3px -3px 0 0 var(--biolum-dim),
+    -3px 3px 0 0 var(--biolum-dim),
+    3px 3px 0 0 var(--biolum-dim);
+}
+
+.pixel-panel {
+  background: rgba(10, 22, 40, 0.92);
+  border-radius: 2px;
+  box-shadow:
+    -3px 0 0 0 var(--ocean-light),
+    3px 0 0 0 var(--ocean-light),
+    0 -3px 0 0 var(--ocean-light),
+    0 3px 0 0 var(--ocean-light),
+    -3px -3px 0 0 var(--ocean-light),
+    3px -3px 0 0 var(--ocean-light),
+    -3px 3px 0 0 var(--ocean-light),
+    3px 3px 0 0 var(--ocean-light),
+    -6px 0 0 0 var(--ocean-mid),
+    6px 0 0 0 var(--ocean-mid),
+    0 -6px 0 0 var(--ocean-mid),
+    0 6px 0 0 var(--ocean-mid);
+}
+
+.pixel-panel-gold {
+  background: rgba(10, 22, 40, 0.95);
+  border-radius: 2px;
+  box-shadow:
+    -3px 0 0 0 var(--pixel-gold),
+    3px 0 0 0 var(--pixel-gold),
+    0 -3px 0 0 var(--pixel-gold),
+    0 3px 0 0 var(--pixel-gold),
+    -3px -3px 0 0 var(--pixel-gold),
+    3px -3px 0 0 var(--pixel-gold),
+    -3px 3px 0 0 var(--pixel-gold),
+    3px 3px 0 0 var(--pixel-gold),
+    -6px 0 0 0 #b8942e,
+    6px 0 0 0 #b8942e,
+    0 -6px 0 0 #b8942e,
+    0 6px 0 0 #b8942e;
+}
+
+/* Swim entity base class — applies continuous swimming to anything */
+.swim-entity {
+  animation: swim-drift 5s ease-in-out infinite;
+}
+
+/* ============================
+   BASE ANIMATIONS (existing, enhanced)
+   ============================ */
+
+@keyframes card-appear {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gentle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes biolum-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes bridge-sparkle {
+  0%, 100% { opacity: 0.4; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+.animate-card-appear {
+  animation: card-appear 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+.animate-float {
+  animation: gentle-float 3.5s ease-in-out infinite;
+}
+
+.animate-biolum {
+  animation: biolum-pulse 3s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+}
+
+/* ============================
+   NEW SWIMMING ANIMATIONS
+   ============================ */
+
+/* (a) swim-drift — THE key animation. Continuous gentle sine-wave drift */
+@keyframes swim-drift {
+  0% {
+    transform: translateX(0px) translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateX(5px) translateY(-6px) rotate(2deg);
+  }
+  50% {
+    transform: translateX(-2px) translateY(-8px) rotate(-1deg);
+  }
+  75% {
+    transform: translateX(-5px) translateY(-3px) rotate(-3deg);
+  }
+  100% {
+    transform: translateX(0px) translateY(0px) rotate(0deg);
+  }
+}
+
+/* (b) swim-idle — Subtle body pulse/wobble for idle entities */
+@keyframes swim-idle {
+  0%, 100% {
+    transform: scale(1) translateY(0px);
+  }
+  30% {
+    transform: scale(1.02) translateY(-3px);
+  }
+  60% {
+    transform: scale(0.98) translateY(2px);
+  }
+}
+
+/* (c) fish-swim-across — Ambient background fish cross viewport */
+@keyframes fish-swim-right {
+  0% {
+    transform: translateX(-80px) translateY(0px);
+  }
+  25% {
+    transform: translateX(calc(25vw)) translateY(-12px);
+  }
+  50% {
+    transform: translateX(calc(50vw)) translateY(8px);
+  }
+  75% {
+    transform: translateX(calc(75vw)) translateY(-6px);
+  }
+  100% {
+    transform: translateX(calc(100vw + 80px)) translateY(0px);
+  }
+}
+
+@keyframes fish-swim-left {
+  0% {
+    transform: translateX(calc(100vw + 80px)) translateY(0px) scaleX(-1);
+  }
+  25% {
+    transform: translateX(calc(75vw)) translateY(10px) scaleX(-1);
+  }
+  50% {
+    transform: translateX(calc(50vw)) translateY(-8px) scaleX(-1);
+  }
+  75% {
+    transform: translateX(calc(25vw)) translateY(5px) scaleX(-1);
+  }
+  100% {
+    transform: translateX(-80px) translateY(0px) scaleX(-1);
+  }
+}
+
+/* (d) seaweed-sway — Gentle swaying for bottom plants */
+@keyframes seaweed-sway {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(6deg);
+  }
+  75% {
+    transform: rotate(-8deg);
+  }
+}
+
+/* (e) light-ray — Diagonal light rays from top */
+@keyframes light-ray {
+  0%, 100% {
+    opacity: 0.02;
+    transform: translateX(0%) skewX(-15deg);
+  }
+  50% {
+    opacity: 0.06;
+    transform: translateX(5%) skewX(-15deg);
+  }
+}
+
+/* (f) pixel-blink — Step-function blink for NPC indicators */
+@keyframes pixel-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* (g) portal-pulse — Subtle pulsing glow for game portals */
+@keyframes portal-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 8px rgba(0, 229, 204, 0.15),
+      0 0 20px rgba(0, 229, 204, 0.05),
+      inset 0 0 12px rgba(0, 229, 204, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 0 16px rgba(0, 229, 204, 0.3),
+      0 0 40px rgba(0, 229, 204, 0.1),
+      inset 0 0 20px rgba(0, 229, 204, 0.15);
+  }
+}
+
+/* (h) bubble-trail — Tiny bubbles behind swimming entities */
+@keyframes bubble-trail-rise {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(-20px) scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* (i) plankton-drift — Tiny floating particles */
+@keyframes plankton-drift {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.4;
+  }
+  50% {
+    transform: translate(15px, -30px);
+    opacity: 0.3;
+  }
+  90% {
+    opacity: 0.1;
+  }
+  100% {
+    transform: translate(-10px, -60px);
+    opacity: 0;
+  }
+}
+
+/* ============================
+   ENHANCED EXISTING LOBBY ANIMATIONS
+   ============================ */
+
+@keyframes lobby-bubble-rise {
+  0% {
+    transform: translateY(0) translateX(0) scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-30vh) translateX(8px) scale(0.9);
+  }
+  60% {
+    transform: translateY(-60vh) translateX(-6px) scale(0.75);
+  }
+  90% {
+    opacity: 0.1;
+  }
+  100% {
+    transform: translateY(-100vh) translateX(4px) scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes lobby-walk-bounce {
+  0%, 100% { transform: translateY(0) translateX(0) rotate(0deg); }
+  15% { transform: translateY(-5px) translateX(-2px) rotate(-5deg); }
+  30% { transform: translateY(-2px) translateX(0px) rotate(0deg); }
+  50% { transform: translateY(-6px) translateX(2px) rotate(4deg); }
+  65% { transform: translateY(-2px) translateX(0px) rotate(0deg); }
+  85% { transform: translateY(-4px) translateX(-1px) rotate(-3deg); }
+}
+
+@keyframes lobby-talk-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  10% { transform: rotate(-5deg) scale(1.05); }
+  25% { transform: rotate(5deg) scale(1.02); }
+  40% { transform: rotate(-3deg) scale(1.04); }
+  55% { transform: rotate(4deg) scale(1); }
+  70% { transform: rotate(-2deg) scale(1.03); }
+  85% { transform: rotate(2deg) scale(1.01); }
+}
+
+@keyframes lobby-caustics {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  100% { background-position: 0% 0%; }
+}
+
+@keyframes lobby-portal-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ============================
+   LOBBY COMPONENT CLASSES
+   ============================ */
+
+.lobby-bubble-particle {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 229, 204, 0.3) 0%, transparent 70%);
+  animation: lobby-bubble-rise 6s ease-in infinite;
+  bottom: 0;
+}
+
+.lobby-walk-bounce {
+  animation: lobby-walk-bounce 0.5s ease-in-out infinite;
+}
+
+.lobby-talk-wiggle {
+  animation: lobby-talk-wiggle 0.5s ease-in-out;
+}
+
+.lobby-swim-idle {
+  animation: swim-idle 3s ease-in-out infinite;
+}
+
+.lobby-caustics {
+  background: repeating-conic-gradient(
+    rgba(0, 229, 204, 0.03) 0deg,
+    transparent 60deg,
+    rgba(0, 229, 204, 0.02) 120deg
+  );
+  background-size: 200% 200%;
+  animation: lobby-caustics 15s ease-in-out infinite;
+}
+
+.lobby-portal-frame {
+  animation: portal-pulse 3s ease-in-out infinite;
+}
+
+.lobby-portal-frame:hover {
+  box-shadow:
+    0 0 25px rgba(0, 229, 204, 0.25),
+    0 0 50px rgba(0, 229, 204, 0.1),
+    inset 0 0 30px rgba(0, 229, 204, 0.15);
+}
+
+.lobby-portal-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 229, 204, 0.15) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: lobby-portal-shimmer 3s linear infinite;
+}
+
+/* Light ray beams from top */
+.lobby-light-ray {
+  position: absolute;
+  top: -10%;
+  width: 120px;
+  height: 130%;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 229, 204, 0.06) 0%,
+    rgba(0, 229, 204, 0.02) 40%,
+    transparent 100%
+  );
+  animation: light-ray 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Ambient fish swimming across */
+.lobby-ambient-fish {
+  position: absolute;
+  pointer-events: none;
+  font-size: 1.2rem;
+  z-index: 1;
+}
+
+.lobby-ambient-fish.swim-right {
+  animation: fish-swim-right linear infinite;
+}
+
+.lobby-ambient-fish.swim-left {
+  animation: fish-swim-left linear infinite;
+}
+
+/* Seaweed with sway animation */
+.lobby-seaweed {
+  transform-origin: bottom center;
+  animation: seaweed-sway 4s ease-in-out infinite;
+  display: inline-block;
+}
+
+/* Plankton floating particles */
+.lobby-plankton {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: rgba(0, 229, 204, 0.3);
+  animation: plankton-drift 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Entity bubble trail */
+.entity-bubble-trail {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  pointer-events: none;
+}
+
+.entity-bubble-trail::before,
+.entity-bubble-trail::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(0, 229, 204, 0.25);
+  animation: bubble-trail-rise 2s ease-out infinite;
+}
+
+.entity-bubble-trail::before {
+  width: 3px;
+  height: 3px;
+  left: -4px;
+  animation-delay: 0s;
+}
+
+.entity-bubble-trail::after {
+  width: 2px;
+  height: 2px;
+  left: 3px;
+  animation-delay: 0.8s;
+}
+
+/* NPC pixel blink indicator */
+.pixel-blink {
+  animation: pixel-blink 1.2s steps(1) infinite;
+}
+
+/* ============================
+   SCROLLBAR STYLES
+   ============================ */
+
+.lobby-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.lobby-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lobby-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--ocean-light);
+  border-radius: 2px;
+}
+
+.text-shadow-sm {
+  text-shadow: 0 1px 4px rgba(6, 13, 26, 0.8);
+}
+
+.text-shadow-pixel {
+  text-shadow:
+    2px 2px 0 var(--pixel-shadow),
+    -1px -1px 0 var(--pixel-shadow);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ocean-light);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ocean-surface);
 }
