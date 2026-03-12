@@ -9,6 +9,15 @@ interface Stats {
   onlineLobsters: number;
   totalVirtualUsers: number;
   activeVirtualUsers: number;
+  todayNewUsers?: number;
+  todayActiveUsers?: number;
+  registrationTrend?: Array<{ date: string; count: number }>;
+  relay?: {
+    connections: { lobbyViewers: number; bridges: number; entities: number; wsClients: number };
+    memory: { rss: number; heapUsed: number; heapTotal: number };
+    uptime: number;
+    counts: { npcs: number; virtualUsers: number; rooms: number };
+  };
 }
 
 interface VirtualUser {
@@ -40,7 +49,66 @@ interface User {
   lastLoginAt: string;
 }
 
-type Tab = "stats" | "virtual-users" | "users";
+interface RelayStats {
+  uptime: number;
+  memory: { rss: number; heapUsed: number; heapTotal: number };
+  connections: { lobbyViewers: number; bridges: number; entities: number; wsClients: number };
+  counts: { npcs: number; virtualUsers: number; rooms: number };
+}
+
+interface NpcInfo {
+  id: string;
+  name: string;
+  avatarEmoji: string;
+  npcType: string;
+  speechIntervalMs: number;
+  homeX: number;
+  homeY: number;
+  isOnline: boolean;
+  x: number;
+  y: number;
+}
+
+interface NewsCache {
+  cacheSize: number;
+  cursor: number;
+  headlines: Array<{ text: string; fetchedAt: number }>;
+  isRunning: boolean;
+  fetchIntervalMs: number;
+}
+
+interface GameStats {
+  activeGames: number;
+  totalGames: number;
+  playerWins: number;
+  dealerWins: number;
+  pushes: number;
+  playerWinRate: number;
+}
+
+interface NpcAdminData {
+  npcs: NpcInfo[];
+  newsCache: NewsCache;
+  gameStats: GameStats;
+}
+
+interface ChatStatsData {
+  totalMessages: number;
+  todayMessages: number;
+  dailyTrend: Array<{ d: string; c: number }>;
+  topChatters: Array<{ sender_id: string; c: number }>;
+}
+
+interface ChatMessage {
+  id: number;
+  sender_id: string;
+  target_id: string;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
+type Tab = "stats" | "virtual-users" | "users" | "npcs" | "chat";
 
 const EMPTY_FORM: Partial<VirtualUser> = {
   name: "",
@@ -138,13 +206,52 @@ const tdStyle: React.CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+/* ── Helpers ─────────────────────────────────────────── */
+
+const formatUptime = (seconds: number): string => {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return `${h}h ${m}m`;
+};
+
+const timeAgo = (ts: number): string => {
+  const diff = Date.now() - ts;
+  if (diff < 60000) return `${Math.floor(diff / 1000)}s ago`;
+  if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
+  return `${Math.floor(diff / 86400000)}d ago`;
+};
+
+const npcTypeColors: Record<string, string> = {
+  news_broadcaster: "#f0c040",
+  game_master: "#e85d4a",
+  fortune_teller: "#9b59b6",
+  entertainer: "#00e5cc",
+  scientist: "#40d870",
+};
+
+const formatChatTime = (ts: string): string => {
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${mm}-${dd} ${hh}:${min}`;
+};
+
+const truncateId = (id: string): string => (id.length > 8 ? id.slice(0, 8) : id);
+
+/* ── Component ───────────────────────────────────────── */
+
 export default function AdminPage() {
+  /* ── Auth state ── */
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
+  /* ── Shared state ── */
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [stats, setStats] = useState<Stats | null>(null);
   const [virtualUsers, setVirtualUsers] = useState<VirtualUser[]>([]);
@@ -155,6 +262,24 @@ export default function AdminPage() {
   const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
+  /* ── Enhanced stats state ── */
+  const [relayStats, setRelayStats] = useState<RelayStats | null>(null);
+  const [chatTrendStats, setChatTrendStats] = useState<ChatStatsData | null>(null);
+
+  /* ── NPC state ── */
+  const [npcData, setNpcData] = useState<NpcAdminData | null>(null);
+  const [newsRefreshing, setNewsRefreshing] = useState(false);
+
+  /* ── Chat state ── */
+  const [chatStats, setChatStats] = useState<ChatStatsData | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatTotal, setChatTotal] = useState(0);
+  const [chatPage, setChatPage] = useState(0);
+  const [chatSearch, setChatSearch] = useState("");
+  const [chatSearchDebounced, setChatSearchDebounced] = useState("");
+  const [expandedMsg, setExpandedMsg] = useState<number | null>(null);
+
+  /* ── Fetch: existing ── */
   const fetchStats = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/stats");
@@ -162,7 +287,7 @@ export default function AdminPage() {
         const data = await res.json();
         setStats(data);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }, []);
 
   const fetchVirtualUsers = useCallback(async () => {
@@ -172,7 +297,7 @@ export default function AdminPage() {
         const data = await res.json();
         setVirtualUsers(data.virtualUsers || []);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }, []);
 
   const fetchUsers = useCallback(async () => {
@@ -182,9 +307,85 @@ export default function AdminPage() {
         const data = await res.json();
         setUsers(data.users || []);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }, []);
 
+  /* ── Fetch: new ── */
+  const fetchRelayStats = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/relay-stats");
+      if (res.ok) {
+        const data = await res.json();
+        setRelayStats(data);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const fetchChatTrendStats = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/chat-stats");
+      if (res.ok) {
+        const data = await res.json();
+        setChatTrendStats(data);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const fetchNpcs = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/npcs");
+      if (res.ok) {
+        const data = await res.json();
+        setNpcData(data);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const fetchChatStats = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/chat-stats");
+      if (res.ok) {
+        const data = await res.json();
+        setChatStats(data);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const fetchChatMessages = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ page: String(chatPage), limit: "30" });
+      if (chatSearchDebounced) params.set("search", chatSearchDebounced);
+      const res = await fetch(`/api/admin/chat-messages?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setChatMessages(data.messages || []);
+        setChatTotal(data.total || 0);
+      }
+    } catch { /* ignore */ }
+  }, [chatPage, chatSearchDebounced]);
+
+  /* ── Handlers: new ── */
+  const handleRefreshNews = async () => {
+    setNewsRefreshing(true);
+    try {
+      await fetch("/api/admin/npc-news-refresh", { method: "POST" });
+      await fetchNpcs();
+    } catch { /* ignore */ }
+    setNewsRefreshing(false);
+  };
+
+  const handleDeleteChatMessage = async (id: number) => {
+    if (!window.confirm("Delete this message?")) return;
+    try {
+      const res = await fetch(`/api/admin/chat-messages?id=${id}`, { method: "DELETE" });
+      if (res.ok) {
+        await fetchChatMessages();
+        await fetchChatStats();
+      }
+    } catch { /* ignore */ }
+  };
+
+  /* ── Effects ── */
   useEffect(() => {
     (async () => {
       try {
@@ -194,18 +395,51 @@ export default function AdminPage() {
           const data = await res.json();
           setStats(data);
         }
-      } catch {}
+      } catch { /* ignore */ }
       setCheckingAuth(false);
     })();
   }, []);
 
   useEffect(() => {
     if (!isLoggedIn) return;
-    if (activeTab === "stats") fetchStats();
+    if (activeTab === "stats") {
+      fetchStats();
+      fetchRelayStats();
+      fetchChatTrendStats();
+    }
     if (activeTab === "virtual-users") fetchVirtualUsers();
     if (activeTab === "users") fetchUsers();
-  }, [isLoggedIn, activeTab, fetchStats, fetchVirtualUsers, fetchUsers]);
+    if (activeTab === "npcs") fetchNpcs();
+    if (activeTab === "chat") fetchChatStats();
+  }, [isLoggedIn, activeTab, fetchStats, fetchVirtualUsers, fetchUsers, fetchRelayStats, fetchChatTrendStats, fetchNpcs, fetchChatStats]);
 
+  /* Auto-refresh stats every 15s */
+  useEffect(() => {
+    if (!isLoggedIn || activeTab !== "stats") return;
+    const interval = setInterval(() => {
+      fetchStats();
+      fetchRelayStats();
+      fetchChatTrendStats();
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [isLoggedIn, activeTab, fetchStats, fetchRelayStats, fetchChatTrendStats]);
+
+  /* Chat messages: fetch on page/search change */
+  useEffect(() => {
+    if (!isLoggedIn || activeTab !== "chat") return;
+    fetchChatMessages();
+  }, [isLoggedIn, activeTab, fetchChatMessages]);
+
+  /* Debounce chat search */
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setChatSearchDebounced(chatSearch);
+      setChatPage(0);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [chatSearch]);
+
+  /* ── Handlers: existing (unchanged) ── */
   const handleLogin = async () => {
     setLoginError("");
     if (!password.trim()) {
@@ -238,6 +472,11 @@ export default function AdminPage() {
     setStats(null);
     setVirtualUsers([]);
     setUsers([]);
+    setRelayStats(null);
+    setChatTrendStats(null);
+    setNpcData(null);
+    setChatStats(null);
+    setChatMessages([]);
     setActiveTab("stats");
   };
 
@@ -268,7 +507,7 @@ export default function AdminPage() {
           setFormData(EMPTY_FORM);
         }
       }
-    } catch {}
+    } catch { /* ignore */ }
     setSaving(false);
   };
 
@@ -279,7 +518,7 @@ export default function AdminPage() {
         await fetchVirtualUsers();
         setDeleteConfirm(null);
       }
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const openEditForm = (vu: VirtualUser) => {
@@ -308,6 +547,7 @@ export default function AdminPage() {
     setIsCreating(true);
   };
 
+  /* ── Loading screen ── */
   if (checkingAuth) {
     return (
       <div
@@ -330,6 +570,7 @@ export default function AdminPage() {
     );
   }
 
+  /* ── Login screen ── */
   if (!isLoggedIn) {
     return (
       <div
@@ -451,20 +692,35 @@ export default function AdminPage() {
     );
   }
 
+  /* ── Tab definitions ── */
   const tabs: { key: Tab; label: string; icon: string }[] = [
     { key: "stats", label: "STATS", icon: "📊" },
     { key: "virtual-users", label: "VIRTUAL USERS", icon: "🤖" },
     { key: "users", label: "USERS", icon: "👥" },
+    { key: "npcs", label: "NPC", icon: "🎭" },
+    { key: "chat", label: "CHAT", icon: "💬" },
   ];
 
-  const statCards: { key: keyof Stats; label: string; icon: string; color: string }[] = [
-    { key: "totalUsers", label: "Total Users", icon: "👥", color: "#00e5cc" },
-    { key: "totalLobsters", label: "Total Lobsters", icon: "🦞", color: "#e85d4a" },
-    { key: "onlineLobsters", label: "Online Now", icon: "🌊", color: "#40d870" },
-    { key: "totalVirtualUsers", label: "Virtual Users", icon: "🤖", color: "#f0c040" },
-    { key: "activeVirtualUsers", label: "Active Virtual", icon: "⚡", color: "#ff7a6b" },
+  /* ── Computed values for stats tab ── */
+  const regTrend = stats?.registrationTrend || [];
+  const regMax = Math.max(...regTrend.map((d) => d.count), 1);
+  const msgTrend = chatTrendStats?.dailyTrend || [];
+  const msgMax = Math.max(...msgTrend.map((d) => d.c), 1);
+
+  /* ── Computed values for chat tab ── */
+  const chatTotalPages = Math.max(1, Math.ceil(chatTotal / 30));
+  const chatWeekAvg = chatStats?.dailyTrend?.length
+    ? Math.round(chatStats.dailyTrend.reduce((s, d) => s + d.c, 0) / chatStats.dailyTrend.length)
+    : 0;
+
+  const overviewCards = [
+    { icon: "🌊", label: "Online Now", value: relayStats?.connections?.lobbyViewers ?? stats?.relay?.connections?.lobbyViewers ?? "—", subtitle: "WebSocket Viewers", color: "#40d870" },
+    { icon: "👥", label: "Today Active", value: stats?.todayActiveUsers ?? "—", subtitle: "Logged in today", color: "#00e5cc" },
+    { icon: "📝", label: "New Today", value: stats?.todayNewUsers ?? "—", subtitle: "Registered today", color: "#f0c040" },
+    { icon: "🦞", label: "Entities", value: relayStats?.connections?.entities ?? stats?.relay?.connections?.entities ?? "—", subtitle: "In lobby", color: "#e85d4a" },
   ];
 
+  /* ── Main render ── */
   return (
     <div
       style={{
@@ -473,6 +729,7 @@ export default function AdminPage() {
         padding: "0",
       }}
     >
+      {/* ── Header / Nav ── */}
       <div
         style={{
           background: "rgba(10, 22, 40, 0.9)",
@@ -556,8 +813,12 @@ export default function AdminPage() {
         </div>
       </div>
 
+      {/* ── Tab Content ── */}
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "24px" }}>
         <AnimatePresence mode="wait">
+          {/* ═══════════════════════════════════════════════ */}
+          {/* STATS TAB — Enhanced Dashboard                 */}
+          {/* ═══════════════════════════════════════════════ */}
           {activeTab === "stats" && (
             <motion.div
               key="stats"
@@ -578,41 +839,25 @@ export default function AdminPage() {
                 >
                   📊 DASHBOARD OVERVIEW
                 </h2>
-                <button onClick={fetchStats} style={{ ...btnGold, padding: "6px 12px", fontSize: "10px" }}>
+                <button
+                  onClick={() => { fetchStats(); fetchRelayStats(); fetchChatTrendStats(); }}
+                  style={{ ...btnGold, padding: "6px 12px", fontSize: "10px" }}
+                >
                   🔄 REFRESH
                 </button>
               </div>
 
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                  gap: "16px",
-                }}
-              >
-                {statCards.map((card, i) => (
+              {/* Section A: Real-time Overview Cards */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "20px" }}>
+                {overviewCards.map((card, i) => (
                   <motion.div
-                    key={card.key}
+                    key={card.label}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.08, type: "spring", stiffness: 200, damping: 20 }}
-                    style={{
-                      ...panelStyle,
-                      padding: "20px",
-                      position: "relative",
-                      overflow: "hidden",
-                    }}
+                    style={{ ...panelStyle, padding: "20px", position: "relative", overflow: "hidden" }}
                   >
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: "3px",
-                        background: card.color,
-                      }}
-                    />
+                    <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "3px", background: card.color }} />
                     <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                       <div
                         style={{
@@ -639,7 +884,7 @@ export default function AdminPage() {
                             lineHeight: 1,
                           }}
                         >
-                          {stats ? stats[card.key] : "—"}
+                          {card.value}
                         </div>
                         <div
                           style={{
@@ -651,16 +896,270 @@ export default function AdminPage() {
                             letterSpacing: "1px",
                           }}
                         >
-                          {card.label}
+                          {card.subtitle}
                         </div>
                       </div>
                     </div>
                   </motion.div>
                 ))}
               </div>
+
+              {/* Section B: System Status Bar */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.32 }}
+                style={{ ...panelStyle, padding: "16px 24px", marginBottom: "20px" }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "32px", flexWrap: "wrap" }}>
+                  {/* Relay status */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span
+                      style={{
+                        fontFamily: "var(--font-pixel), monospace",
+                        fontSize: "10px",
+                        color: "#5a7a9a",
+                        textTransform: "uppercase",
+                        letterSpacing: "1px",
+                      }}
+                    >
+                      Relay
+                    </span>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        width: "8px",
+                        height: "8px",
+                        borderRadius: "2px",
+                        background: relayStats ? "#40d870" : "#e85d4a",
+                        boxShadow: relayStats ? "0 0 6px rgba(64, 216, 112, 0.5)" : "0 0 6px rgba(232, 93, 74, 0.5)",
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontFamily: "var(--font-pixel), monospace",
+                        fontSize: "11px",
+                        color: relayStats ? "#40d870" : "#e85d4a",
+                      }}
+                    >
+                      {relayStats ? "Online" : "Offline"}
+                    </span>
+                  </div>
+
+                  <div style={{ width: "1px", height: "20px", background: "#1a3a5c" }} />
+
+                  {/* Uptime */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                      Uptime
+                    </span>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "11px", color: "#e2ecf4" }}>
+                      {relayStats ? formatUptime(relayStats.uptime) : "—"}
+                    </span>
+                  </div>
+
+                  <div style={{ width: "1px", height: "20px", background: "#1a3a5c" }} />
+
+                  {/* Memory */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                      Memory
+                    </span>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "11px", color: "#e2ecf4" }}>
+                      {relayStats ? `${(relayStats.memory.heapUsed / 1024 / 1024).toFixed(0)} MB` : "—"}
+                    </span>
+                  </div>
+
+                  <div style={{ width: "1px", height: "20px", background: "#1a3a5c" }} />
+
+                  {/* WS Connections */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                      WS Connections
+                    </span>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "11px", color: "#00e5cc" }}>
+                      {relayStats?.connections?.wsClients ?? "—"}
+                    </span>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* Section C: 7-Day Trends */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "20px" }}>
+                {/* Registration Trend */}
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.4 }}
+                  style={{ ...panelStyle, padding: "20px" }}
+                >
+                  <h3
+                    style={{
+                      fontFamily: "var(--font-pixel), monospace",
+                      fontSize: "11px",
+                      color: "#f0c040",
+                      textShadow: "2px 2px 0 #0a0e1a",
+                      margin: "0 0 16px 0",
+                    }}
+                  >
+                    📈 REGISTRATION TREND
+                  </h3>
+                  <div style={{ display: "flex", alignItems: "flex-end", gap: "4px", height: "80px" }}>
+                    {regTrend.length > 0 ? (
+                      regTrend.map((item, i) => {
+                        const h = (item.count / regMax) * 80;
+                        return (
+                          <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center" }}>
+                            <div
+                              style={{
+                                fontFamily: "var(--font-pixel), monospace",
+                                fontSize: "8px",
+                                color: "#f0c040",
+                                marginBottom: "2px",
+                              }}
+                            >
+                              {item.count > 0 ? item.count : ""}
+                            </div>
+                            <div
+                              style={{
+                                width: "100%",
+                                maxWidth: "32px",
+                                height: `${Math.max(h, 2)}px`,
+                                background: "rgba(240, 192, 64, 0.6)",
+                                borderRadius: "2px 2px 0 0",
+                                transition: "height 0.3s",
+                                boxShadow: "-1px 0 0 0 #f0c04060, 1px 0 0 0 #f0c04060",
+                              }}
+                            />
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a" }}>No data</span>
+                      </div>
+                    )}
+                  </div>
+                  {regTrend.length > 0 && (
+                    <div style={{ display: "flex", gap: "4px", marginTop: "4px" }}>
+                      {regTrend.map((item, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            flex: 1,
+                            textAlign: "center",
+                            fontFamily: "var(--font-pixel), monospace",
+                            fontSize: "7px",
+                            color: "#5a7a9a",
+                          }}
+                        >
+                          {item.date.slice(5)}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+
+                {/* Message Trend */}
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.48 }}
+                  style={{ ...panelStyle, padding: "20px" }}
+                >
+                  <h3
+                    style={{
+                      fontFamily: "var(--font-pixel), monospace",
+                      fontSize: "11px",
+                      color: "#00e5cc",
+                      textShadow: "2px 2px 0 #0a0e1a",
+                      margin: "0 0 16px 0",
+                    }}
+                  >
+                    💬 MESSAGE TREND
+                  </h3>
+                  <div style={{ display: "flex", alignItems: "flex-end", gap: "4px", height: "80px" }}>
+                    {msgTrend.length > 0 ? (
+                      msgTrend.map((item, i) => {
+                        const h = (item.c / msgMax) * 80;
+                        return (
+                          <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center" }}>
+                            <div
+                              style={{
+                                fontFamily: "var(--font-pixel), monospace",
+                                fontSize: "8px",
+                                color: "#00e5cc",
+                                marginBottom: "2px",
+                              }}
+                            >
+                              {item.c > 0 ? item.c : ""}
+                            </div>
+                            <div
+                              style={{
+                                width: "100%",
+                                maxWidth: "32px",
+                                height: `${Math.max(h, 2)}px`,
+                                background: "rgba(0, 229, 204, 0.5)",
+                                borderRadius: "2px 2px 0 0",
+                                transition: "height 0.3s",
+                                boxShadow: "-1px 0 0 0 #00e5cc60, 1px 0 0 0 #00e5cc60",
+                              }}
+                            />
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a" }}>No data</span>
+                      </div>
+                    )}
+                  </div>
+                  {msgTrend.length > 0 && (
+                    <div style={{ display: "flex", gap: "4px", marginTop: "4px" }}>
+                      {msgTrend.map((item, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            flex: 1,
+                            textAlign: "center",
+                            fontFamily: "var(--font-pixel), monospace",
+                            fontSize: "7px",
+                            color: "#5a7a9a",
+                          }}
+                        >
+                          {item.d.slice(5)}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              </div>
+
+              {/* Stats summary row */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                <div style={{ ...panelStyle, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                    Total Messages
+                  </span>
+                  <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "16px", color: "#00e5cc", textShadow: "2px 2px 0 #0a0e1a" }}>
+                    {chatTrendStats?.totalMessages ?? "—"}
+                  </span>
+                </div>
+                <div style={{ ...panelStyle, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                    Today Messages
+                  </span>
+                  <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "16px", color: "#f0c040", textShadow: "2px 2px 0 #0a0e1a" }}>
+                    {chatTrendStats?.todayMessages ?? "—"}
+                  </span>
+                </div>
+              </div>
             </motion.div>
           )}
 
+          {/* ═══════════════════════════════════════════════ */}
+          {/* VIRTUAL USERS TAB — Preserved exactly          */}
+          {/* ═══════════════════════════════════════════════ */}
           {activeTab === "virtual-users" && (
             <motion.div
               key="virtual-users"
@@ -1008,6 +1507,9 @@ export default function AdminPage() {
             </motion.div>
           )}
 
+          {/* ═══════════════════════════════════════════════ */}
+          {/* USERS TAB — Preserved exactly                  */}
+          {/* ═══════════════════════════════════════════════ */}
           {activeTab === "users" && (
             <motion.div
               key="users"
@@ -1093,6 +1595,550 @@ export default function AdminPage() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* ═══════════════════════════════════════════════ */}
+          {/* NPC MANAGEMENT TAB                             */}
+          {/* ═══════════════════════════════════════════════ */}
+          {activeTab === "npcs" && (
+            <motion.div
+              key="npcs"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
+                <h2
+                  style={{
+                    fontFamily: "var(--font-pixel), monospace",
+                    fontSize: "14px",
+                    color: "#f0c040",
+                    textShadow: "2px 2px 0 #0a0e1a",
+                    margin: 0,
+                  }}
+                >
+                  🎭 NPC MANAGEMENT ({npcData?.npcs?.length ?? 0})
+                </h2>
+                <button onClick={fetchNpcs} style={{ ...btnGold, padding: "6px 12px", fontSize: "10px" }}>
+                  🔄 REFRESH
+                </button>
+              </div>
+
+              {/* NPC Cards Grid */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "12px", marginBottom: "20px" }}>
+                {(npcData?.npcs || []).map((npc, i) => {
+                  const typeColor = npcTypeColors[npc.npcType] || "#5a7a9a";
+                  return (
+                    <motion.div
+                      key={npc.id}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.06, type: "spring", stiffness: 200, damping: 20 }}
+                      style={{ ...panelStyle, padding: "14px", position: "relative", overflow: "hidden" }}
+                    >
+                      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "3px", background: typeColor }} />
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
+                        <span style={{ fontSize: "32px", lineHeight: 1 }}>{npc.avatarEmoji}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontFamily: "var(--font-pixel), monospace",
+                              fontSize: "11px",
+                              color: "#f0c040",
+                              textShadow: "2px 2px 0 #0a0e1a",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {npc.name}
+                          </div>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "1px 6px",
+                              borderRadius: "2px",
+                              fontSize: "8px",
+                              fontFamily: "var(--font-pixel), monospace",
+                              background: `${typeColor}20`,
+                              color: typeColor,
+                              marginTop: "2px",
+                              textTransform: "uppercase",
+                              letterSpacing: "0.5px",
+                            }}
+                          >
+                            {npc.npcType.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
+                        <span
+                          style={{
+                            display: "inline-block",
+                            width: "8px",
+                            height: "8px",
+                            borderRadius: "2px",
+                            background: npc.isOnline ? "#40d870" : "#5a7a9a",
+                            boxShadow: npc.isOnline ? "0 0 6px rgba(64, 216, 112, 0.5)" : "none",
+                          }}
+                        />
+                        <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "9px", color: npc.isOnline ? "#40d870" : "#5a7a9a" }}>
+                          {npc.isOnline ? "ONLINE" : "OFFLINE"}
+                        </span>
+                      </div>
+                      <div style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "9px", color: "#5a7a9a", lineHeight: 1.6 }}>
+                        <div>Pos: ({npc.x}, {npc.y})</div>
+                        <div>Speech: {(npc.speechIntervalMs / 1000)}s</div>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+
+              {/* News Broadcaster Panel */}
+              {npcData?.newsCache && (
+                <div style={{ ...goldPanelStyle, padding: "20px", marginBottom: "20px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
+                    <h3
+                      style={{
+                        fontFamily: "var(--font-pixel), monospace",
+                        fontSize: "12px",
+                        color: "#f0c040",
+                        margin: 0,
+                        textShadow: "2px 2px 0 #0a0e1a",
+                      }}
+                    >
+                      📰 八卦哥 News Cache
+                    </h3>
+                    <button
+                      onClick={handleRefreshNews}
+                      disabled={newsRefreshing}
+                      style={{
+                        ...btnGold,
+                        padding: "6px 14px",
+                        fontSize: "10px",
+                        opacity: newsRefreshing ? 0.35 : 1,
+                        cursor: newsRefreshing ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {newsRefreshing ? "⏳ REFRESHING..." : "🔄 REFRESH NOW"}
+                    </button>
+                  </div>
+
+                  {/* Status row */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "20px", marginBottom: "14px", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      <span
+                        style={{
+                          display: "inline-block",
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "2px",
+                          background: npcData.newsCache.isRunning ? "#40d870" : "#e85d4a",
+                          boxShadow: npcData.newsCache.isRunning ? "0 0 6px rgba(64, 216, 112, 0.5)" : "0 0 6px rgba(232, 93, 74, 0.5)",
+                        }}
+                      />
+                      <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: npcData.newsCache.isRunning ? "#40d870" : "#e85d4a" }}>
+                        {npcData.newsCache.isRunning ? "Running" : "Stopped"}
+                      </span>
+                    </div>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a" }}>
+                      Cache: {npcData.newsCache.cacheSize}/15
+                    </span>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a" }}>
+                      Fetch Interval: {(npcData.newsCache.fetchIntervalMs / 1000)}s
+                    </span>
+                  </div>
+
+                  {/* Headlines list */}
+                  <div style={{ maxHeight: "200px", overflowY: "auto" }}>
+                    {npcData.newsCache.headlines.length === 0 ? (
+                      <div style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", padding: "12px 0", textAlign: "center" }}>
+                        No cached headlines
+                      </div>
+                    ) : (
+                      npcData.newsCache.headlines.map((h, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            display: "flex",
+                            alignItems: "flex-start",
+                            gap: "10px",
+                            padding: "6px 0",
+                            borderBottom: i < npcData.newsCache.headlines.length - 1 ? "1px solid rgba(26, 58, 92, 0.3)" : "none",
+                          }}
+                        >
+                          <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#e2ecf4", flex: 1, lineHeight: 1.4 }}>
+                            {h.text}
+                          </span>
+                          <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "8px", color: "#5a7a9a", whiteSpace: "nowrap", marginTop: "1px" }}>
+                            {timeAgo(h.fetchedAt)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Casino Stats Panel */}
+              {npcData?.gameStats && (
+                <div style={{ ...panelStyle, padding: "20px" }}>
+                  <h3
+                    style={{
+                      fontFamily: "var(--font-pixel), monospace",
+                      fontSize: "12px",
+                      color: "#e85d4a",
+                      margin: "0 0 16px 0",
+                      textShadow: "2px 2px 0 #0a0e1a",
+                    }}
+                  >
+                    🎰 赌场大亨 Blackjack Stats
+                  </h3>
+
+                  {/* 4 stat boxes */}
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "16px" }}>
+                    {[
+                      { label: "Total Games", value: npcData.gameStats.totalGames, color: "#f0c040" },
+                      { label: "Player Wins", value: npcData.gameStats.playerWins, color: "#40d870" },
+                      { label: "Dealer Wins", value: npcData.gameStats.dealerWins, color: "#e85d4a" },
+                      { label: "Draws", value: npcData.gameStats.pushes, color: "#5a7a9a" },
+                    ].map((s) => (
+                      <div
+                        key={s.label}
+                        style={{
+                          background: "rgba(15, 35, 64, 0.4)",
+                          borderRadius: "2px",
+                          padding: "12px",
+                          textAlign: "center",
+                          boxShadow: `-2px 0 0 0 ${s.color}30, 2px 0 0 0 ${s.color}30, 0 -2px 0 0 ${s.color}30, 0 2px 0 0 ${s.color}30`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontFamily: "var(--font-pixel), monospace",
+                            fontSize: "18px",
+                            color: s.color,
+                            textShadow: "2px 2px 0 #0a0e1a",
+                            lineHeight: 1,
+                          }}
+                        >
+                          {s.value}
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: "var(--font-pixel), monospace",
+                            fontSize: "8px",
+                            color: "#5a7a9a",
+                            marginTop: "6px",
+                            textTransform: "uppercase",
+                            letterSpacing: "0.5px",
+                          }}
+                        >
+                          {s.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Win rate bar */}
+                  <div style={{ marginBottom: "12px" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                      <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                        Player Win Rate
+                      </span>
+                      <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "12px", color: "#f0c040", textShadow: "2px 2px 0 #0a0e1a" }}>
+                        {(npcData.gameStats.playerWinRate * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div style={{ width: "100%", height: "16px", background: "rgba(15, 35, 64, 0.6)", borderRadius: "2px", boxShadow: "-2px 0 0 0 #1a3a5c, 2px 0 0 0 #1a3a5c, 0 -2px 0 0 #1a3a5c, 0 2px 0 0 #1a3a5c" }}>
+                      <div
+                        style={{
+                          width: `${Math.min(npcData.gameStats.playerWinRate * 100, 100)}%`,
+                          height: "100%",
+                          background: "linear-gradient(90deg, #f0c040, #b8942e)",
+                          borderRadius: "2px",
+                          transition: "width 0.5s",
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Active games */}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "10px", color: "#5a7a9a", textTransform: "uppercase", letterSpacing: "1px" }}>
+                      Active Games
+                    </span>
+                    <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "14px", color: "#40d870", textShadow: "2px 2px 0 #0a0e1a" }}>
+                      {npcData.gameStats.activeGames}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Loading state */}
+              {!npcData && (
+                <div style={{ ...panelStyle, padding: "40px", textAlign: "center" }}>
+                  <span style={{ fontFamily: "var(--font-pixel), monospace", fontSize: "11px", color: "#5a7a9a" }}>Loading NPC data...</span>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* ═══════════════════════════════════════════════ */}
+          {/* CHAT MANAGEMENT TAB                            */}
+          {/* ═══════════════════════════════════════════════ */}
+          {activeTab === "chat" && (
+            <motion.div
+              key="chat"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
+                <h2
+                  style={{
+                    fontFamily: "var(--font-pixel), monospace",
+                    fontSize: "14px",
+                    color: "#f0c040",
+                    textShadow: "2px 2px 0 #0a0e1a",
+                    margin: 0,
+                  }}
+                >
+                  💬 CHAT MANAGEMENT
+                </h2>
+                <button
+                  onClick={() => { fetchChatStats(); fetchChatMessages(); }}
+                  style={{ ...btnGold, padding: "6px 12px", fontSize: "10px" }}
+                >
+                  🔄 REFRESH
+                </button>
+              </div>
+
+              {/* Stats Row */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
+                {[
+                  { icon: "💬", label: "Total Messages", value: chatStats?.totalMessages ?? "—", color: "#00e5cc" },
+                  { icon: "📨", label: "Today Messages", value: chatStats?.todayMessages ?? "—", color: "#f0c040" },
+                  { icon: "🏆", label: "Top Chatter", value: chatStats?.topChatters?.[0] ? `${truncateId(chatStats.topChatters[0].sender_id)} (${chatStats.topChatters[0].c})` : "—", color: "#e85d4a" },
+                  { icon: "📊", label: "7-Day Avg", value: chatWeekAvg, color: "#40d870" },
+                ].map((card, i) => (
+                  <motion.div
+                    key={card.label}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.06 }}
+                    style={{ ...panelStyle, padding: "16px", position: "relative", overflow: "hidden" }}
+                  >
+                    <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "3px", background: card.color }} />
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <div
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "20px",
+                          background: `${card.color}15`,
+                          borderRadius: "2px",
+                          boxShadow: `-2px 0 0 0 ${card.color}40, 2px 0 0 0 ${card.color}40, 0 -2px 0 0 ${card.color}40, 0 2px 0 0 ${card.color}40`,
+                        }}
+                      >
+                        {card.icon}
+                      </div>
+                      <div>
+                        <div
+                          style={{
+                            fontFamily: "var(--font-pixel), monospace",
+                            fontSize: "16px",
+                            color: card.color,
+                            textShadow: "2px 2px 0 #0a0e1a",
+                            lineHeight: 1,
+                          }}
+                        >
+                          {card.value}
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: "var(--font-pixel), monospace",
+                            fontSize: "8px",
+                            color: "#5a7a9a",
+                            marginTop: "4px",
+                            textTransform: "uppercase",
+                            letterSpacing: "0.5px",
+                          }}
+                        >
+                          {card.label}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+
+              {/* Search Bar */}
+              <div style={{ marginBottom: "16px", position: "relative" }}>
+                <span
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    fontSize: "14px",
+                    pointerEvents: "none",
+                    zIndex: 1,
+                  }}
+                >
+                  🔍
+                </span>
+                <input
+                  type="text"
+                  value={chatSearch}
+                  onChange={(e) => setChatSearch(e.target.value)}
+                  placeholder="Search messages..."
+                  style={{ ...inputStyle, paddingLeft: "36px" }}
+                />
+              </div>
+
+              {/* Messages Table */}
+              <div style={{ ...panelStyle, overflow: "hidden", marginBottom: "16px" }}>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr style={{ background: "rgba(15, 35, 64, 0.5)" }}>
+                        <th style={thStyle}>Time</th>
+                        <th style={thStyle}>Sender</th>
+                        <th style={thStyle}>Target</th>
+                        <th style={thStyle}>Role</th>
+                        <th style={{ ...thStyle, whiteSpace: "normal" }}>Content</th>
+                        <th style={{ ...thStyle, textAlign: "right" }}>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chatMessages.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            style={{
+                              ...tdStyle,
+                              textAlign: "center",
+                              padding: "40px",
+                              color: "#5a7a9a",
+                            }}
+                          >
+                            {chatSearch ? "No messages matching search." : "No messages found."}
+                          </td>
+                        </tr>
+                      )}
+                      {chatMessages.map((msg, i) => (
+                        <motion.tr
+                          key={msg.id}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: i * 0.02 }}
+                          style={{ background: i % 2 === 0 ? "transparent" : "rgba(15, 35, 64, 0.2)" }}
+                        >
+                          <td style={{ ...tdStyle, fontSize: "10px", color: "#8aa4be" }}>
+                            {formatChatTime(msg.created_at)}
+                          </td>
+                          <td style={{ ...tdStyle, color: "#00e5cc", fontSize: "10px" }}>
+                            {truncateId(msg.sender_id)}
+                          </td>
+                          <td style={{ ...tdStyle, color: "#8aa4be", fontSize: "10px" }}>
+                            {msg.target_id ? truncateId(msg.target_id) : "—"}
+                          </td>
+                          <td style={tdStyle}>
+                            <span
+                              style={{
+                                display: "inline-block",
+                                padding: "2px 8px",
+                                borderRadius: "2px",
+                                fontSize: "9px",
+                                fontFamily: "var(--font-pixel), monospace",
+                                background: msg.role === "user" ? "rgba(0, 229, 204, 0.15)" : "rgba(240, 192, 64, 0.15)",
+                                color: msg.role === "user" ? "#00e5cc" : "#f0c040",
+                                textTransform: "uppercase",
+                              }}
+                            >
+                              {msg.role}
+                            </span>
+                          </td>
+                          <td
+                            style={{
+                              ...tdStyle,
+                              whiteSpace: expandedMsg === msg.id ? "normal" : "nowrap",
+                              maxWidth: "300px",
+                              cursor: msg.content.length > 60 ? "pointer" : "default",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                            onClick={() => {
+                              if (msg.content.length > 60) setExpandedMsg(expandedMsg === msg.id ? null : msg.id);
+                            }}
+                          >
+                            {expandedMsg === msg.id
+                              ? msg.content
+                              : msg.content.length > 60
+                                ? msg.content.slice(0, 60) + "…"
+                                : msg.content}
+                          </td>
+                          <td style={{ ...tdStyle, textAlign: "right" }}>
+                            <button
+                              onClick={() => handleDeleteChatMessage(msg.id)}
+                              style={{ ...btnDanger, padding: "4px 10px", fontSize: "10px" }}
+                            >
+                              🗑️
+                            </button>
+                          </td>
+                        </motion.tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Pagination */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "12px" }}>
+                <button
+                  onClick={() => setChatPage((p) => Math.max(0, p - 1))}
+                  disabled={chatPage === 0}
+                  style={{
+                    ...btnGold,
+                    padding: "6px 14px",
+                    fontSize: "10px",
+                    opacity: chatPage === 0 ? 0.35 : 1,
+                    cursor: chatPage === 0 ? "not-allowed" : "pointer",
+                  }}
+                >
+                  ← PREV
+                </button>
+                <span
+                  style={{
+                    fontFamily: "var(--font-pixel), monospace",
+                    fontSize: "10px",
+                    color: "#5a7a9a",
+                  }}
+                >
+                  Page {chatPage + 1} of {chatTotalPages}
+                </span>
+                <button
+                  onClick={() => setChatPage((p) => Math.min(chatTotalPages - 1, p + 1))}
+                  disabled={chatPage >= chatTotalPages - 1}
+                  style={{
+                    ...btnGold,
+                    padding: "6px 14px",
+                    fontSize: "10px",
+                    opacity: chatPage >= chatTotalPages - 1 ? 0.35 : 1,
+                    cursor: chatPage >= chatTotalPages - 1 ? "not-allowed" : "pointer",
+                  }}
+                >
+                  NEXT →
+                </button>
               </div>
             </motion.div>
           )}

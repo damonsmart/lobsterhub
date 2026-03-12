@@ -9,6 +9,8 @@ interface ChannelSidebarProps {
   activeChannelId: string;
   onSelect: (channelId: string) => void;
   onCreate: (name: string, description: string, type: "public" | "private", avatarEmoji: string) => void;
+  onConversationsClick?: () => void;
+  conversationsActive?: boolean;
 }
 
 const EMOJI_GRID = [
@@ -170,10 +172,13 @@ export function ChannelSidebar({
   activeChannelId,
   onSelect,
   onCreate,
+  onConversationsClick,
+  conversationsActive,
 }: ChannelSidebarProps) {
   const { t } = useLanguage();
   const [showCreate, setShowCreate] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [convHovered, setConvHovered] = useState(false);
 
   return (
     <>
@@ -233,9 +238,48 @@ export function ChannelSidebar({
         })}
 
         <div
-          className="mt-auto pt-2"
+          className="mt-auto pt-2 flex flex-col items-center gap-1.5"
           style={{ borderTop: "1px solid rgba(0, 229, 204, 0.08)" }}
         >
+          {onConversationsClick && (
+            <div className="relative">
+              <button
+                onClick={onConversationsClick}
+                onMouseEnter={() => setConvHovered(true)}
+                onMouseLeave={() => setConvHovered(false)}
+                className={`w-9 h-9 flex items-center justify-center text-lg cursor-pointer transition-all duration-200 ${
+                  conversationsActive
+                    ? "pixel-border-gold bg-pixel-gold/12 scale-110"
+                    : "pixel-border hover:bg-ocean-light/12 hover:scale-105"
+                }`}
+                style={{ borderRadius: "2px" }}
+              >
+                💬
+              </button>
+
+              {conversationsActive && (
+                <div
+                  className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-[3px] w-1 h-5 bg-pixel-gold"
+                  style={{ borderRadius: "0 2px 2px 0" }}
+                />
+              )}
+
+              {convHovered && (
+                <div
+                  className="absolute left-full top-1/2 -translate-y-1/2 ml-2 z-50 px-2.5 py-1.5 pixel-panel-gold whitespace-nowrap"
+                  style={{
+                    background: "rgba(8, 18, 36, 0.98)",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <span className="pixel-font text-[11px] text-pixel-gold text-shadow-pixel">
+                    {t("conversations.title", {}, "对话记录")}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             onClick={() => setShowCreate(true)}
             className="w-9 h-9 flex items-center justify-center pixel-border text-text-muted hover:text-pixel-green hover:bg-pixel-green/10 cursor-pointer transition-all"

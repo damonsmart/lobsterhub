@@ -934,11 +934,6 @@ async function handleLobbyMessage(viewer: LobbyViewer, msg: Record<string, unkno
           replyPromise.then(reply => {
             saveChatMessage(viewer.userId, targetId, "assistant", reply);
             setTimeout(() => {
-              target.bubble = { text: reply, expiresAt: Date.now() + 5000 };
-              target.state = "talking";
-              broadcastToLobby({ type: "lobby_bubble", entityId: targetId, text: reply, duration: 5000 });
-              broadcastToLobby({ type: "lobby_entity_update", entity: { ...target } });
-
               if (viewer.ws.readyState === WebSocket.OPEN) {
                 viewer.ws.send(JSON.stringify({
                   type: "lobby_chat_reply",
@@ -947,12 +942,6 @@ async function handleLobbyMessage(viewer: LobbyViewer, msg: Record<string, unkno
                   text: reply,
                 }));
               }
-
-              setTimeout(() => {
-                target.bubble = undefined;
-                target.state = "idle";
-                broadcastToLobby({ type: "lobby_entity_update", entity: { ...target } });
-              }, 5000);
             }, replyDelay);
           });
         }
@@ -968,11 +957,6 @@ async function handleLobbyMessage(viewer: LobbyViewer, msg: Record<string, unkno
             saveChatMessage(viewer.userId, targetId, "assistant", reply);
             const typingDelay = 1500 + Math.random() * 3000;
             setTimeout(() => {
-              target.bubble = { text: reply, expiresAt: Date.now() + 5000 };
-              target.state = "talking";
-              broadcastToLobby({ type: "lobby_bubble", entityId: targetId, text: reply, duration: 5000 });
-              broadcastToLobby({ type: "lobby_entity_update", entity: { ...target } });
-
               if (viewer.ws.readyState === WebSocket.OPEN) {
                 viewer.ws.send(JSON.stringify({
                   type: "lobby_chat_reply",
@@ -983,12 +967,6 @@ async function handleLobbyMessage(viewer: LobbyViewer, msg: Record<string, unkno
               }
 
               if (target.interactions !== undefined) target.interactions++;
-
-              setTimeout(() => {
-                target.bubble = undefined;
-                target.state = "idle";
-                broadcastToLobby({ type: "lobby_entity_update", entity: { ...target } });
-              }, 5000);
             }, typingDelay);
           });
           break;
@@ -997,10 +975,6 @@ async function handleLobbyMessage(viewer: LobbyViewer, msg: Record<string, unkno
         try {
           const reply = await sendChatToBridge(targetId, message, viewer.userId);
           saveChatMessage(viewer.userId, targetId, "assistant", reply);
-          target.bubble = { text: reply.slice(0, 80), expiresAt: Date.now() + 6000 };
-          target.state = "talking";
-          broadcastToLobby({ type: "lobby_bubble", entityId: targetId, text: reply.slice(0, 80), duration: 6000 });
-          broadcastToLobby({ type: "lobby_entity_update", entity: { ...target } });
 
           if (viewer.ws.readyState === WebSocket.OPEN) {
             viewer.ws.send(JSON.stringify({
@@ -1010,12 +984,6 @@ async function handleLobbyMessage(viewer: LobbyViewer, msg: Record<string, unkno
               text: reply,
             }));
           }
-
-          setTimeout(() => {
-            target.bubble = undefined;
-            target.state = "idle";
-            broadcastToLobby({ type: "lobby_entity_update", entity: { ...target } });
-          }, 6000);
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : "unknown error";
           if (viewer.ws.readyState === WebSocket.OPEN) {

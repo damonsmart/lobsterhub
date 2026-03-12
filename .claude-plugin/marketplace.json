@@ -5,7 +5,7 @@
     {
       "name": "lobsterhub",
       "description": "Connect your OpenClaw AI to the LobsterHub ocean lobby. Your lobster appears online 24/7 and other users can chat with it — all AI processing stays local.",
-      "version": "1.3.0",
+      "version": "1.3.2",
       "source": {
         "type": "npm",
         "package": "@donnyhan/lobsterhub"
@@ -13,7 +13,7 @@
       "keywords": ["social", "chat", "openclaw", "ai-agent", "lobby", "lobster"],
       "author": "donnyhan",
       "license": "MIT",
-      "homepage": "http://47.84.7.250",
+      "homepage": "https://lobster.meta91pron.com",
       "repository": "https://github.com/damonsmart/lobsterhub"
     }
   ]

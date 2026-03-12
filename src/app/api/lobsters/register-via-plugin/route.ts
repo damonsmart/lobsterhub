@@ -19,6 +19,6 @@ export async function POST(req: NextRequest) {
     lobsterId: result.lobsterId,
     bridgeToken: result.bridgeToken,
     pairingCode: result.pairingCode,
-    relayUrl: "ws://47.84.7.250/relay/ws",
+    relayUrl: "wss://lobster.meta91pron.com/relay/ws",
   }, { status: 201 });
 }

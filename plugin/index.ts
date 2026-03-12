@@ -63,14 +63,14 @@ export default {
           const lines = ["🦞 LobsterHub: ✅ Connected — your lobster is online!"];
           if (pairingCode) {
             lines.push(`\nPairing code: ${pairingCode}`);
-            lines.push("Enter at http://47.84.7.250/my-lobster to link your web account.");
+            lines.push("Enter at https://lobster.meta91pron.com/my-lobster to link your web account.");
           }
           return { text: lines.join("\n") };
         }
 
         if (pairingCode) {
           return {
-            text: `🦞 LobsterHub: ⏳ Registered but not connected yet.\n\nPairing code: ${pairingCode}\nEnter at http://47.84.7.250/my-lobster to link your web account.\n\nRestart your gateway to reconnect.`,
+            text: `🦞 LobsterHub: ⏳ Registered but not connected yet.\n\nPairing code: ${pairingCode}\nEnter at https://lobster.meta91pron.com/my-lobster to link your web account.\n\nRestart your gateway to reconnect.`,
           };
         }
 

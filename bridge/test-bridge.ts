@@ -2,7 +2,7 @@ import WebSocket from "ws";
 
 const LOBSTER_ID = "88ca4cdb-c53c-4002-8a76-a629cf02f6e7";
 const BRIDGE_TOKEN = "lb_83ec549d25658f384c250a2ef4699e75a1ded441a266912e";
-const RELAY_URL = "ws://47.84.7.250/relay/ws";
+const RELAY_URL = "wss://lobster.meta91pron.com/relay/ws";
 
 function log(msg: string) {
   const ts = new Date().toISOString().slice(11, 19);

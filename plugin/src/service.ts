@@ -159,7 +159,7 @@ async function checkGatewayHealth(ctx: PluginServiceContext): Promise<void> {
 
 function resolveHttpBaseUrl(relayUrl?: string): string {
   if (!relayUrl || typeof relayUrl !== "string") {
-    return "http://47.84.7.250";
+    return "https://lobster.meta91pron.com";
   }
 
   if (relayUrl.startsWith("ws://")) {
@@ -242,7 +242,7 @@ async function attemptRegistration(ctx: PluginServiceContext, pluginConfig: Lobs
     ctx.logger.info("🦞 Registration successful! Connecting now...");
     ctx.logger.info("");
     ctx.logger.info(`Pairing code: ${data.pairingCode}`);
-    ctx.logger.info("Go to http://47.84.7.250/my-lobster and enter this code");
+    ctx.logger.info("Go to https://lobster.meta91pron.com/my-lobster and enter this code");
     ctx.logger.info("to link your lobster to your web account.");
     ctx.logger.info("");
     ctx.logger.info("Token saved locally — no manual config needed.");
@@ -266,7 +266,7 @@ export function createLobsterHubService(pluginConfig: LobsterHubConfig): PluginS
   function connect(ctx: PluginServiceContext, revision: number) {
     if (revision !== lifecycleRevision) return;
 
-    const relayUrl = pluginConfig.relayUrl || "ws://47.84.7.250/relay/ws";
+    const relayUrl = pluginConfig.relayUrl || "wss://lobster.meta91pron.com/relay/ws";
     const token = pluginConfig.token;
 
     if (!token) {

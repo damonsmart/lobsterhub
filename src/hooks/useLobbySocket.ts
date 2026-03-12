@@ -302,18 +302,6 @@ export function useLobbySocket(
         });
         break;
       case "lobby_chat_reply":
-        setEntities((prev) => {
-          const next = new Map(prev);
-          const entity = next.get(msg.fromId);
-          if (entity) {
-            next.set(msg.fromId, {
-              ...entity,
-              state: "talking",
-              bubble: { text: msg.text, expiresAt: Date.now() + 5000 },
-            });
-          }
-          return next;
-        });
         onChatReplyRef.current?.({
           fromId: msg.fromId,
           fromName: msg.fromName,

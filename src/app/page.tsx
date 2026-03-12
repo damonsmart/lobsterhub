@@ -10,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useChannels, type ChannelMessage, type ChannelWSMessage } from "@/hooks/useChannels";
 import dynamic from "next/dynamic";
 import { ChatPanel } from "@/components/lobby/ChatPanel";
-import { ConversationsPanel } from "@/components/lobby/ConversationsPanel";
+import { ConversationsView } from "@/components/lobby/ConversationsPanel";
 
 const LobbyScene3D = dynamic(
   () =>
@@ -65,7 +65,7 @@ export default function LobbyPage() {
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
   const [authToken, setAuthToken] = useState<string | undefined>(undefined);
   const [friendsPanelOpen, setFriendsPanelOpen] = useState(false);
-  const [conversationsPanelOpen, setConversationsPanelOpen] = useState(false);
+  const [rightPanelMode, setRightPanelMode] = useState<"channel" | "conversations" | "chat">("channel");
   const pendingCount = usePendingCount();
   const restoredFromStorage = useRef(false);
 
@@ -187,6 +187,7 @@ export default function LobbyPage() {
     setChatMessages([]);
     setChatLoading(false);
     setChatHistoryLoading(true);
+    setRightPanelMode("chat");
 
     try {
       const res = await fetch(`/api/chat/history?targetId=${encodeURIComponent(entity.id)}`);
@@ -368,14 +369,6 @@ export default function LobbyPage() {
             )}
           </button>
           <button
-            onClick={() => setConversationsPanelOpen(true)}
-            className="px-2 py-1 text-[9px] text-text-muted pixel-font pixel-border hover:text-pixel-gold hover:bg-pixel-gold/10 transition-all cursor-pointer"
-            style={{ background: "rgba(10, 22, 40, 0.9)", borderRadius: "2px" }}
-            title={t("conversations.title", {}, "对话记录")}
-          >
-            💬
-          </button>
-          <button
             onClick={() => setLocale(locale === "zh" ? "en" : "zh")}
             className="px-2 py-1 text-[9px] text-text-muted pixel-font pixel-border hover:text-pixel-gold hover:bg-pixel-gold/10 transition-all cursor-pointer"
             style={{ background: "rgba(10, 22, 40, 0.9)", borderRadius: "2px" }}
@@ -403,29 +396,67 @@ export default function LobbyPage() {
       <div className="hidden md:flex shrink-0 border-l border-ocean-light/20">
         <ChannelSidebar
           channels={channels}
-          activeChannelId={activeChannelId}
-          onSelect={selectChannel}
+          activeChannelId={rightPanelMode === "channel" ? activeChannelId : ""}
+          onSelect={(id) => { selectChannel(id); setRightPanelMode("channel"); }}
           onCreate={createChannel}
+          onConversationsClick={() => setRightPanelMode(rightPanelMode === "conversations" ? "channel" : "conversations")}
+          conversationsActive={rightPanelMode === "conversations" || rightPanelMode === "chat"}
         />
         <div
           className="w-[290px] lg:w-[330px] xl:w-[370px]"
           style={{ background: "rgba(8, 18, 36, 0.92)" }}
         >
-          <ChannelChat
-            channel={activeChannel}
-            messages={currentMessages}
-            onSend={handleChannelSend}
-            onlineCount={onlineCount}
-            entities={entities}
-            visitorName={user.nickname}
-            loading={loadingMessages}
-            allChannels={channels}
-            onSelectChannel={selectChannel}
-            onCreateChannel={createChannel}
-            onJoinChannel={joinChannel}
-            onJoinChannelByCode={joinChannelByCode}
-            activeChannelId={activeChannelId}
-          />
+          {rightPanelMode === "channel" && (
+            <ChannelChat
+              channel={activeChannel}
+              messages={currentMessages}
+              onSend={handleChannelSend}
+              onlineCount={onlineCount}
+              entities={entities}
+              visitorName={user.nickname}
+              loading={loadingMessages}
+              allChannels={channels}
+              onSelectChannel={selectChannel}
+              onCreateChannel={createChannel}
+              onJoinChannel={joinChannel}
+              onJoinChannelByCode={joinChannelByCode}
+              activeChannelId={activeChannelId}
+            />
+          )}
+          {rightPanelMode === "conversations" && (
+            <ConversationsView
+              onSelectConversation={(targetId, targetName, targetEmoji, targetType) => {
+                const entity: LobbyEntity = {
+                  id: targetId,
+                  name: targetName,
+                  type: targetType as LobbyEntity["type"],
+                  avatarEmoji: targetEmoji,
+                  x: 0,
+                  y: 0,
+                  direction: "right",
+                  state: "idle",
+                  isOnline: true,
+                };
+                handleEntitySelect(entity);
+              }}
+            />
+          )}
+          {rightPanelMode === "chat" && chatTarget && (
+            <ChatPanel
+              key={`chat-inline-${chatTarget.id}`}
+              target={chatTarget}
+              messages={chatMessages}
+              onClose={() => {
+                setChatTarget(null);
+                saveChatTarget(null);
+                setRightPanelMode("channel");
+              }}
+              onSend={handleChatSend}
+              loading={chatLoading}
+              historyLoading={chatHistoryLoading}
+              inline
+            />
+          )}
         </div>
       </div>
 
@@ -439,22 +470,24 @@ export default function LobbyPage() {
         />
       </div>
 
-      <AnimatePresence>
-        {chatTarget && (
-          <ChatPanel
-            key={`chat-${chatTarget.id}`}
-            target={chatTarget}
-            messages={chatMessages}
-            onClose={() => {
-              setChatTarget(null);
-              saveChatTarget(null);
-            }}
-            onSend={handleChatSend}
-            loading={chatLoading}
-            historyLoading={chatHistoryLoading}
-          />
-        )}
-      </AnimatePresence>
+      <div className="md:hidden">
+        <AnimatePresence>
+          {chatTarget && (
+            <ChatPanel
+              key={`chat-${chatTarget.id}`}
+              target={chatTarget}
+              messages={chatMessages}
+              onClose={() => {
+                setChatTarget(null);
+                saveChatTarget(null);
+              }}
+              onSend={handleChatSend}
+              loading={chatLoading}
+              historyLoading={chatHistoryLoading}
+            />
+          )}
+        </AnimatePresence>
+      </div>
 
       <AnimatePresence>
         {activeRoom && (
@@ -486,30 +519,7 @@ export default function LobbyPage() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {conversationsPanelOpen && (
-          <ConversationsPanel
-            key="conversations-panel"
-            isOpen={conversationsPanelOpen}
-            onClose={() => setConversationsPanelOpen(false)}
-            onSelectConversation={(targetId, targetName, targetEmoji, targetType) => {
-              setConversationsPanelOpen(false);
-              const entity: LobbyEntity = {
-                id: targetId,
-                name: targetName,
-                type: targetType as LobbyEntity["type"],
-                avatarEmoji: targetEmoji,
-                x: 0,
-                y: 0,
-                direction: "right",
-                state: "idle",
-                isOnline: true,
-              };
-              handleEntitySelect(entity);
-            }}
-          />
-        )}
-      </AnimatePresence>
+
     </div>
   );
 }

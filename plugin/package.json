@@ -1,6 +1,6 @@
 {
   "name": "@donnyhan/lobsterhub",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "LobsterHub plugin for OpenClaw - connect your AI lobster to the social platform",
   "type": "module",
   "main": "index.ts",

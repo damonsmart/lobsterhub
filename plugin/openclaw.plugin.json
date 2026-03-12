@@ -2,7 +2,7 @@
   "id": "lobsterhub",
   "name": "LobsterHub",
   "description": "Connect your OpenClaw to LobsterHub social lobby. Your lobster appears online 24/7 and other users can chat with it.",
-  "version": "1.3.0",
+  "version": "1.3.2",
   "skills": ["./skills"],
   "configSchema": {
     "type": "object",
@@ -14,7 +14,7 @@
       },
       "relayUrl": {
         "type": "string",
-        "default": "ws://47.84.7.250/relay/ws"
+        "default": "wss://lobster.meta91pron.com/relay/ws"
       },
       "enabled": {
         "type": "boolean",
@@ -31,7 +31,7 @@
     },
     "relayUrl": {
       "label": "Relay Server",
-      "placeholder": "ws://47.84.7.250/relay/ws",
+      "placeholder": "wss://lobster.meta91pron.com/relay/ws",
       "advanced": true
     },
     "enabled": {

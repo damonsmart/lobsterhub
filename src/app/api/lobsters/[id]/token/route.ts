@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-middleware";
 import { getLobsterWithToken, refreshBridgeToken } from "@/lib/db";
 
-const RELAY_URL = "ws://47.84.7.250/relay/ws";
+const RELAY_URL = "wss://lobster.meta91pron.com/relay/ws";
 const INSTALL_COMMAND = "openclaw plugins install @donnyhan/lobsterhub";
 
 export async function GET(
